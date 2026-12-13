@@ -14,7 +14,7 @@ import os
 import time
 
 import pandas as pd
-from nba_api.stats.endpoints import leaguedashteamstats, playergamelogs
+from nba_api.stats.endpoints import leaguedashteamstats, playergamelogs, scoreboardv2
 from nba_api.stats.static import teams as nba_teams
 
 SEASON = os.environ.get("NBA_SEASON", "2026-27")
@@ -27,16 +27,30 @@ RECENT_WEIGHT = 0.6    # projection = 60% recent form + 40% season average
 LINES_PATH = "lines.csv"
 OUT_PATH = os.path.join("docs", "data.json")
 
+# NBA.com often rejects or slows requests that don't look like a browser.
+HEADERS = {
+    "Host": "stats.nba.com",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.nba.com/",
+    "Origin": "https://www.nba.com",
+    "x-nba-stats-origin": "stats",
+    "x-nba-stats-token": "true",
+}
+
 
 def with_retries(label, func):
     """Call func(), retrying on network errors, rate limits or site changes."""
-    for attempt in range(3):
+    attempts = 5
+    for attempt in range(attempts):
         try:
             return func()
         except Exception as exc:
             print(f"{label} attempt {attempt + 1} failed: {exc}")
-            time.sleep(15 * (attempt + 1))
-    raise RuntimeError(f"Could not fetch {label} after 3 attempts")
+            if attempt < attempts - 1:
+                time.sleep(30 * (attempt + 1))
+    raise RuntimeError(f"Could not fetch {label} after {attempts} attempts")
 
 
 def fetch_logs(season):
@@ -44,7 +58,8 @@ def fetch_logs(season):
         df = playergamelogs.PlayerGameLogs(
             season_nullable=season,
             season_type_nullable="Regular Season",
-            timeout=60,
+            timeout=120,
+            headers=HEADERS,
         ).get_data_frames()[0]
         df["GAME_DATE"] = pd.to_datetime(df["GAME_DATE"])
         return df
@@ -60,7 +75,8 @@ def fetch_defence(season):
             season_type_all_star="Regular Season",
             measure_type_detailed_defense="Opponent",
             per_mode_detailed="PerGame",
-            timeout=60,
+            timeout=120,
+            headers=HEADERS,
         ).get_data_frames()[0]
 
     return with_retries("team defence stats", call)
@@ -92,6 +108,34 @@ def build_defence(defence_df, by_id):
                 "teams": len(ranked),
             }
     return result
+
+
+def fetch_upcoming(by_id, days=3):
+    """Next games for each team over the coming days, from the NBA scoreboard.
+
+    Single attempt per day, so a blocked day doesn't hold up the whole run.
+    """
+    upcoming = {}
+    today = dt.date.today()
+    for i in range(days):
+        day = today + dt.timedelta(days=i)
+        try:
+            games = scoreboardv2.ScoreboardV2(
+                game_date=day.strftime("%m/%d/%Y"),
+                timeout=120,
+                headers=HEADERS,
+            ).get_data_frames()[0]
+        except Exception as exc:
+            print(f"Schedule for {day} failed: {exc}")
+            continue
+        for g in games.itertuples(index=False):
+            home = by_id.get(g.HOME_TEAM_ID)
+            away = by_id.get(g.VISITOR_TEAM_ID)
+            if not home or not away:
+                continue
+            upcoming.setdefault(home, {"date": day.isoformat(), "opponent": away, "home": True})
+            upcoming.setdefault(away, {"date": day.isoformat(), "opponent": home, "home": False})
+    return upcoming
 
 
 def project_player_stat(games, stat):
@@ -196,6 +240,9 @@ def main():
     by_id, _ = team_lookup()
     defence = build_defence(fetch_defence(SEASON), by_id)
 
+    print("Fetching upcoming games...")
+    upcoming = fetch_upcoming(by_id)
+
     profiles = build_player_profiles(df)
 
     lines = load_lines(LINES_PATH)
@@ -209,6 +256,7 @@ def main():
         "props": results,
         "players": profiles,
         "defence": defence,
+        "upcoming": upcoming,
     }
 
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
