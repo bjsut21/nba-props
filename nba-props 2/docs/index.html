@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="NBA Props">
+<link rel="manifest" href="manifest.json">
+<title>NBA Prop Research</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --ink: #1b2236;
+    --muted: #6b7691;
+    --line: #e3e8f2;
+    --purple: #7c3aed;
+    --purple-soft: #efe9fd;
+    --teal: #0d9488;
+    --teal-soft: #e0f5f2;
+    --orange: #ea580c;
+    --orange-soft: #fff0e6;
+    --green: #16a34a;
+    --red: #dc2626;
+    --grey: #9aa3b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+
+  /* Sidebar (laptop) and bottom bar (phone) share the same nav buttons */
+  .sidebar {
+    background: var(--card);
+    border-right: 1px solid var(--line);
+    padding: 24px 16px;
+    display: flex; flex-direction: column; gap: 6px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .brand { font-weight: 800; font-size: 1.15rem; margin: 0 8px 18px; color: var(--purple); }
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px;
+    background: none; border: none; color: var(--muted);
+    padding: 10px 12px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; text-align: left;
+  }
+  .nav-btn:hover { background: var(--bg); color: var(--ink); }
+  .nav-btn.active { background: var(--purple-soft); color: var(--purple); }
+  .nav-icon { width: 20px; text-align: center; font-size: 1rem; }
+  .sidebar-foot { margin-top: auto; font-size: 0.75rem; color: var(--muted); padding: 0 8px; }
+
+  main { padding: 28px 32px 40px; min-width: 0; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 1px 2px rgba(20,30,60,0.04); }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; }
+  .muted { color: var(--muted); font-size: 0.85rem; }
+  .hidden { display: none !important; }
+
+  input.search, input.line {
+    width: 100%; background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 1rem;
+  }
+  input.line { width: 110px; text-align: center; font-weight: 700; }
+  input:focus { outline: 2px solid var(--purple-soft); border-color: var(--purple); }
+
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+  .pill.over { background: #dcfce7; color: #166534; }
+  .pill.under { background: #fee2e2; color: #991b1b; }
+  .pill.neutral { background: var(--bg); color: var(--muted); }
+
+  .list-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 6px; border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 10px;
+  }
+  .list-row:last-child { border-bottom: none; }
+  .list-row:hover { background: var(--bg); }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%; background: var(--purple-soft); color: var(--purple);
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem; flex: 0 0 auto;
+  }
+  .name { font-weight: 700; }
+
+  .player-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .player-tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; cursor: pointer; }
+  .player-tile:hover { border-color: var(--purple); }
+  .player-tile .stats { display: flex; gap: 12px; margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
+  .player-tile .stats b { color: var(--ink); display: block; font-size: 1rem; }
+
+  .back { background: none; border: none; color: var(--purple); font-weight: 700; padding: 0; margin-bottom: 14px; cursor: pointer; font-size: 0.95rem; }
+  .hero { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .hero .avatar { width: 62px; height: 62px; font-size: 1.1rem; }
+  .hero h2 { font-size: 1.5rem; margin: 0; }
+
+  .stat-tabs { display: flex; gap: 8px; overflow-x: auto; margin: 16px 0; padding-bottom: 4px; }
+  .stat-tabs button {
+    flex: 0 0 auto; background: var(--card); color: var(--muted); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: 0.9rem;
+  }
+  .stat-tabs button.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .stat-tabs .badge { margin-left: 6px; font-size: 0.75rem; opacity: 0.85; }
+
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .seg button { background: none; border: none; color: var(--muted); padding: 8px 12px; border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+  .seg button.active { background: var(--teal); color: #fff; }
+
+  .summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; }
+
+  .chart {
+    position: relative; height: 300px; display: flex; align-items: flex-end; gap: 8px;
+    padding: 30px 8px 6px; border-top: 1px dashed var(--line); margin-top: 8px;
+  }
+  .bar-wrap { flex: 1; min-width: 14px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+  .bar-val { font-size: 0.8rem; font-weight: 800; margin-bottom: 3px; }
+  .bar { width: 100%; max-width: 46px; border-radius: 8px 8px 4px 4px; min-height: 3px; transition: height 0.25s ease; }
+  .bar.over { background: var(--green); }
+  .bar.under { background: var(--red); }
+  .bar.push { background: var(--grey); }
+  .bar-opp { font-size: 0.7rem; color: var(--muted); margin-top: 5px; font-weight: 600; }
+  .line-marker { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--ink); pointer-events: none; }
+  .line-label { position: absolute; right: 6px; background: var(--ink); color: #fff; border-radius: 6px; padding: 1px 7px; font-size: 0.75rem; font-weight: 700; transform: translateY(-50%); }
+
+  .supporting { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin-top: 14px; }
+  .supporting div { background: var(--bg); border-radius: 12px; padding: 10px; text-align: center; }
+  .supporting b { display: block; font-size: 1.15rem; }
+  .supporting span { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.02em; cursor: pointer; }
+  th:hover { color: var(--purple); }
+  td.num, th.num { text-align: right; }
+  .table-wrap { overflow-x: auto; }
+  .good { color: var(--green); font-weight: 700; }
+  .bad { color: var(--red); font-weight: 700; }
+  .rank { display: inline-block; min-width: 42px; text-align: center; padding: 2px 6px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; }
+  .rank.tough { background: #fee2e2; color: #991b1b; }
+  .rank.easy { background: #dcfce7; color: #166534; }
+  .rank.mid { background: var(--bg); color: var(--muted); }
+
+  .empty { text-align: center; color: var(--muted); padding: 40px 12px; }
+  .note { font-size: 0.75rem; color: var(--muted); margin-top: 22px; }
+
+  /* Phone layout */
+  @media (max-width: 760px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar {
+      position: fixed; bottom: 0; top: auto; left: 0; right: 0; height: auto; flex-direction: row;
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); border-right: none; border-top: 1px solid var(--line);
+      justify-content: space-around; z-index: 10;
+    }
+    .brand, .sidebar-foot { display: none; }
+    .nav-btn { flex-direction: column; gap: 2px; font-size: 0.72rem; padding: 6px 10px; }
+    main { padding: 18px 16px 110px; }
+    h1 { font-size: 1.35rem; }
+    .chart { height: 240px; gap: 5px; }
+    .bar-val { font-size: 0.7rem; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar">
+    <div class="brand">Prop Research</div>
+    <button class="nav-btn active" data-view="home"><span class="nav-icon">&#9673;</span>Home</button>
+    <button class="nav-btn" data-view="players"><span class="nav-icon">&#128101;</span>Players</button>
+    <button class="nav-btn" data-view="defence"><span class="nav-icon">&#128737;</span>Defence</button>
+    <div class="sidebar-foot" id="meta">Loading...</div>
+  </nav>
+
+  <main>
+    <!-- HOME -->
+    <section id="view-home">
+      <div class="page-head">
+        <div>
+          <h1>Home</h1>
+          <div class="sub" id="home-sub">Upcoming games and today's prop edges</div>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="card" style="grid-column: span 2;">
+          <h2>Best prop edges</h2>
+          <div id="best-props"></div>
+        </div>
+        <div class="card">
+          <h2>Upcoming games</h2>
+          <div id="upcoming"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYERS -->
+    <section id="view-players" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Players</h1>
+          <div class="sub">Search any player to see their stats, recent games and defence matchups</div>
+        </div>
+        <div style="min-width: 260px; flex: 0 1 360px;">
+          <input class="search" id="search" placeholder="Search a player" autocomplete="off">
+        </div>
+      </div>
+      <div class="player-grid" id="player-grid"></div>
+    </section>
+
+    <!-- PLAYER DETAIL -->
+    <section id="view-player" class="hidden">
+      <button class="back" id="back-btn">&larr; Back</button>
+      <div class="card">
+        <div class="hero">
+          <div class="avatar" id="p-avatar"></div>
+          <div>
+            <h2 id="p-name"></h2>
+            <div class="muted" id="p-team"></div>
+          </div>
+          <div style="margin-left:auto;" id="p-next"></div>
+        </div>
+
+        <div class="stat-tabs" id="stat-tabs"></div>
+
+        <div class="controls">
+          <input class="line" id="line-input" type="number" step="0.5" inputmode="decimal" aria-label="Line">
+          <div class="seg" id="window-seg">
+            <button data-win="5">L5</button>
+            <button data-win="10" class="active">L10</button>
+            <button data-win="25">Season</button>
+          </div>
+        </div>
+
+        <div class="summary" id="summary"></div>
+        <div class="chart" id="chart"></div>
+        <div class="supporting" id="supporting"></div>
+      </div>
+
+      <div class="grid" style="margin-top:18px;">
+        <div class="card" style="grid-column: span 2;">
+          <h2 id="def-title">Recent opponents</h2>
+          <div class="table-wrap" id="opp-table"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <h2>Game log</h2>
+        <div class="table-wrap" id="game-log"></div>
+      </div>
+    </section>
+
+    <!-- DEFENCE -->
+    <section id="view-defence" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Defence rankings</h1>
+          <div class="sub">Average allowed per game. Rank 1 is the toughest defence. Click a heading to sort.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="team">Team</th>
+                <th class="num" data-sort="PTS">Points</th><th class="num" data-sort="PTS_rank">Rank</th>
+                <th class="num" data-sort="REB">Rebounds</th><th class="num" data-sort="REB_rank">Rank</th>
+                <th class="num" data-sort="AST">Assists</th><th class="num" data-sort="AST_rank">Rank</th>
+                <th class="num" data-sort="FG3M">Threes</th><th class="num" data-sort="FG3M_rank">Rank</th>
+              </tr>
+            </thead>
+            <tbody id="defence-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <p class="note">Projections are statistical estimates, not guarantees. Bet responsibly.</p>
+  </main>
+</div>
+
+<script>
+let data = { props: [], players: {}, defence: {}, upcoming: {} };
+let state = { player: null, stat: "PTS", line: null, win: 10 };
+let defSort = { key: "team", desc: false };
+
+const STATS = [
+  { key: "MINS", label: "MINS" }, { key: "PTS", label: "PTS" }, { key: "REB", label: "REB" },
+  { key: "AST", label: "AST" }, { key: "PRA", label: "PRA" }, { key: "FG3M", label: "3PM" },
+];
+const STAT_NAMES = { MINS: "Minutes", PTS: "Points", REB: "Rebounds", AST: "Assists", PRA: "Pts + Reb + Ast", FG3M: "Threes" };
+const DEF_KEYS = ["PTS", "REB", "AST", "FG3M"];
+
+const $ = id => document.getElementById(id);
+
+function valueOf(g, stat) {
+  if (stat === "PRA") return g.PTS + g.REB + g.AST;
+  if (stat === "MINS") return g.min;
+  return g[stat];
+}
+function seasonAvg(profile, stat) {
+  const s = profile.season;
+  if (stat === "PRA") return +(s.PTS + s.REB + s.AST).toFixed(1);
+  if (stat === "MINS") return s.MIN;
+  return s[stat];
+}
+function initials(name) {
+  return name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
+}
+function rankClass(rank, teams) {
+  if (rank <= teams / 3) return "tough";
+  if (rank > (2 * teams) / 3) return "easy";
+  return "mid";
+}
+function rankOf(team, stat) {
+  return data.defence[team] && data.defence[team][stat] || null;
+}
+function nextGameText(team) {
+  const u = data.upcoming[team];
+  if (!u) return "No game in the next 3 days";
+  return `${u.home ? "vs" : "@"} ${u.opponent} · ${u.date.slice(5)}`;
+}
+
+function show(view) {
+  ["home", "players", "player", "defence"].forEach(v => $("view-" + v).classList.toggle("hidden", v !== view));
+  document.querySelectorAll(".nav-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.view === view || (view === "player" && b.dataset.view === "players"));
+  });
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Home ---------- */
+function renderHome() {
+  const best = [...data.props].sort((a, b) => Math.abs(b.edge) - Math.abs(a.edge)).slice(0, 12);
+  $("best-props").innerHTML = best.length ? best.map((p, i) => `
+    <div class="list-row" data-player="${p.player.replace(/"/g, "&quot;")}" data-stat="${p.stat}" data-line="${p.line}">
+      <div style="display:flex;gap:12px;align-items:center;">
+        <div class="avatar">${initials(p.player)}</div>
+        <div><div class="name">${p.player}</div><div class="muted">${p.team} · ${STAT_NAMES[p.stat] || p.stat} ${p.line}</div></div>
+      </div>
+      <div style="text-align:right;">
+        <span class="pill ${p.pick === "OVER" ? "over" : "under"}">${p.pick} ${p.line}</span>
+        <div class="muted" style="margin-top:4px;">Proj ${p.projection} · edge ${p.edge > 0 ? "+" : ""}${p.edge}</div>
+      </div>
+    </div>`).join("")
+    : `<div class="empty">No prop lines yet.<br>Lines will appear here once a line source is connected.</div>`;
+
+  document.querySelectorAll("#best-props .list-row").forEach(r => r.addEventListener("click", () => {
+    openPlayer(r.dataset.player, r.dataset.stat, Number(r.dataset.line));
+  }));
+
+  const teams = Object.keys(data.upcoming).sort();
+  $("upcoming").innerHTML = teams.length ? teams.map(t => `
+    <div class="list-row" style="cursor:default;">
+      <div><div class="name">${t}</div><div class="muted">${nextGameText(t)}</div></div>
+    </div>`).join("")
+    : `<div class="empty">No upcoming games found.</div>`;
+}
+
+/* ---------- Players ---------- */
+function renderPlayers(filter = "") {
+  const f = filter.trim().toLowerCase();
+  const names = Object.keys(data.players).sort()
+    .filter(n => !f || n.toLowerCase().includes(f))
+    .slice(0, 120);
+  $("player-grid").innerHTML = names.length ? names.map(n => {
+    const p = data.players[n];
+    return `
+      <div class="player-tile" data-name="${n.replace(/"/g, "&quot;")}">
+        <div style="display:flex;gap:10px;align-items:center;">
+          <div class="avatar">${initials(n)}</div>
+          <div><div class="name">${n}</div><div class="muted">${p.team} · ${nextGameText(p.team)}</div></div>
+        </div>
+        <div class="stats">
+          <div><b>${p.season.PTS}</b>PTS</div>
+          <div><b>${p.season.REB}</b>REB</div>
+          <div><b>${p.season.AST}</b>AST</div>
+        </div>
+      </div>`;
+  }).join("") : `<div class="empty">No players match that search.</div>`;
+  document.querySelectorAll("#player-grid .player-tile").forEach(t => t.addEventListener("click", () => {
+    openPlayer(t.dataset.name, "PTS", null);
+  }));
+}
+
+/* ---------- Player detail ---------- */
+function openPlayer(name, stat, line) {
+  if (!data.players[name]) return;
+  state.player = name;
+  state.stat = stat || "PTS";
+  state.line = line;
+  show("player");
+  renderPlayer();
+}
+
+function renderPlayer() {
+  const profile = data.players[state.player];
+  if (!profile) return;
+  const stat = state.stat;
+  const avg = seasonAvg(profile, stat);
+  if (state.line === null || state.line === undefined || isNaN(state.line)) {
+    state.line = Math.floor(avg) + 0.5;
+  }
+  const line = Number(state.line);
+
+  $("p-avatar").textContent = initials(state.player);
+  $("p-name").textContent = state.player;
+  $("p-team").textContent = `${profile.team} · ${profile.season.GP} games this season`;
+  $("p-next").innerHTML = `<span class="pill neutral">Next: ${nextGameText(profile.team)}</span>`;
+
+  $("stat-tabs").innerHTML = STATS.map(s => `
+    <button data-stat="${s.key}" class="${s.key === stat ? "active" : ""}">
+      ${s.label}<span class="badge">${seasonAvg(profile, s.key)}</span>
+    </button>`).join("");
+  document.querySelectorAll("#stat-tabs button").forEach(b => b.addEventListener("click", () => {
+    state.stat = b.dataset.stat;
+    state.line = null;
+    renderPlayer();
+  }));
+
+  $("line-input").value = line;
+  document.querySelectorAll("#window-seg button").forEach(b => b.classList.toggle("active", Number(b.dataset.win) === state.win));
+
+  const games = profile.games.slice(0, state.win).slice().reverse();
+  const values = games.map(g => valueOf(g, stat));
+  const overs = values.filter(v => v > line).length;
+  const unders = values.filter(v => v < line).length;
+  const winAvg = values.length ? (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1) : "-";
+  const side = overs >= unders ? "OVER" : "UNDER";
+  const hits = side === "OVER" ? overs : unders;
+
+  $("summary").innerHTML = `
+    <span class="pill neutral">L${state.win} avg ${winAvg}</span>
+    <span class="pill ${side === "OVER" ? "over" : "under"}">${side} hit ${hits}/${values.length}</span>`;
+
+  const maxVal = Math.max(line, ...values, 1) * 1.15;
+  const pct = v => Math.max(0, (v / maxVal) * 100);
+  const bars = games.map((g, i) => {
+    const v = values[i];
+    const cls = v > line ? "over" : v < line ? "under" : "push";
+    return `
+      <div class="bar-wrap">
+        <div class="bar-val">${v}</div>
+        <div class="bar ${cls}" style="height:${pct(v)}%"></div>
+        <div class="bar-opp">${g.opponent}</div>
+      </div>`;
+  }).join("");
+  $("chart").innerHTML = `
+    <div class="line-marker" style="bottom:calc(${pct(line)}% + 24px)"></div>
+    <div class="line-label" style="bottom:calc(${pct(line)}% + 24px)">${line}</div>
+    ${bars || '<div class="empty">No games yet.</div>'}`;
+
+  const s = profile.season;
+  $("supporting").innerHTML = [
+    ["MINS", s.MIN], ["PTS", s.PTS], ["REB", s.REB], ["AST", s.AST], ["3PM", s.FG3M],
+    ["PRA", +(s.PTS + s.REB + s.AST).toFixed(1)],
+  ].map(([k, v]) => `<div><b>${v ?? "-"}</b><span>${k} avg</span></div>`).join("");
+
+  const defKey = DEF_KEYS.includes(stat) ? stat : null;
+  $("def-title").textContent = defKey ? `Recent opponents · ${STAT_NAMES[stat]} allowed` : "Recent opponents";
+  if (!defKey) {
+    $("opp-table").innerHTML = `<div class="empty">Defence rankings are available for points, rebounds, assists and threes.</div>`;
+  } else {
+    const rows = profile.games.slice(0, state.win).map(g => {
+      const d = rankOf(g.opponent, defKey);
+      const v = valueOf(g, stat);
+      const cls = v > line ? "good" : v < line ? "bad" : "";
+      return `<tr>
+        <td><b>${g.opponent}</b></td>
+        <td class="muted">${g.date.slice(5)}</td>
+        <td class="num ${cls}">${v}</td>
+        <td class="num">${d ? d.allowed : "-"}</td>
+        <td class="num">${d ? `<span class="rank ${rankClass(d.rank, d.teams)}">#${d.rank}</span>` : "-"}</td>
+      </tr>`;
+    }).join("");
+    $("opp-table").innerHTML = `
+      <table>
+        <thead><tr><th>Opponent</th><th>Date</th><th class="num">${stat}</th><th class="num">Allowed</th><th class="num">Rank</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+
+  const logRows = profile.games.map(g => {
+    const v = valueOf(g, stat);
+    const cls = v > line ? "good" : v < line ? "bad" : "";
+    return `<tr>
+      <td>${g.date.slice(5)}</td>
+      <td>${g.matchup}</td>
+      <td class="${g.won ? "good" : "bad"}">${g.won ? "W" : "L"}</td>
+      <td class="num">${g.min}</td>
+      <td class="num ${cls}"><b>${v}</b></td>
+      <td class="num">${g.PTS}</td><td class="num">${g.REB}</td>
+      <td class="num">${g.AST}</td><td class="num">${g.FG3M}</td>
+    </tr>`;
+  }).join("");
+  $("game-log").innerHTML = `
+    <table>
+      <thead><tr><th>Date</th><th>Match</th><th>Res</th><th class="num">Min</th><th class="num">${stat}</th><th class="num">PTS</th><th class="num">REB</th><th class="num">AST</th><th class="num">3PM</th></tr></thead>
+      <tbody>${logRows}</tbody>
+    </table>`;
+}
+
+/* ---------- Defence ---------- */
+function renderDefence() {
+  const rows = Object.entries(data.defence).map(([team, s]) => ({
+    team,
+    PTS: s.PTS ? s.PTS.allowed : null, PTS_rank: s.PTS ? s.PTS.rank : null,
+    REB: s.REB ? s.REB.allowed : null, REB_rank: s.REB ? s.REB.rank : null,
+    AST: s.AST ? s.AST.allowed : null, AST_rank: s.AST ? s.AST.rank : null,
+    FG3M: s.FG3M ? s.FG3M.allowed : null, FG3M_rank: s.FG3M ? s.FG3M.rank : null,
+  }));
+  rows.sort((a, b) => {
+    const x = a[defSort.key], y = b[defSort.key];
+    if (x === y) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    const r = x < y ? -1 : 1;
+    return defSort.desc ? -r : r;
+  });
+  const teams = Object.keys(data.defence).length;
+  const cell = (val, rank) => `
+    <td class="num">${val ?? "-"}</td>
+    <td class="num">${rank ? `<span class="rank ${rankClass(rank, teams)}">#${rank}</span>` : "-"}</td>`;
+  $("defence-rows").innerHTML = rows.map(r => `
+    <tr>
+      <td><b>${r.team}</b></td>
+      ${cell(r.PTS, r.PTS_rank)}${cell(r.REB, r.REB_rank)}${cell(r.AST, r.AST_rank)}${cell(r.FG3M, r.FG3M_rank)}
+    </tr>`).join("");
+}
+
+/* ---------- Wiring ---------- */
+document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => {
+  show(b.dataset.view);
+  if (b.dataset.view === "players") renderPlayers($("search").value);
+}));
+$("search").addEventListener("input", e => renderPlayers(e.target.value));
+$("back-btn").addEventListener("click", () => show("players"));
+$("line-input").addEventListener("change", e => {
+  state.line = Number(e.target.value);
+  renderPlayer();
+});
+document.querySelectorAll("#window-seg button").forEach(b => b.addEventListener("click", () => {
+  state.win = Number(b.dataset.win);
+  renderPlayer();
+}));
+document.querySelectorAll("#view-defence th[data-sort]").forEach(th => th.addEventListener("click", () => {
+  const key = th.dataset.sort;
+  defSort = { key, desc: defSort.key === key ? !defSort.desc : false };
+  renderDefence();
+}));
+
+fetch("data.json", { cache: "no-store" })
+  .then(r => r.json())
+  .then(json => {
+    data = json;
+    data.upcoming = data.upcoming || {};
+    $("meta").textContent = `${data.season} · updated ${data.updated_utc}`;
+    $("home-sub").textContent = `${data.lines_evaluated} prop lines · ${Object.keys(data.players).length} players`;
+    renderHome();
+    renderPlayers();
+    renderDefence();
+  })
+  .catch(() => {
+    $("meta").textContent = "data.json not found. Run the update first.";
+    $("best-props").innerHTML = `<div class="empty">No data yet. Run the update first.</div>`;
+  });
+
+if ("serviceWorker" in navigator) { /* no offline cache yet */ }
+</script>
+</body>
+</html>
